@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Banker's Algorithm – Visual Simulator</title>
+  <style>
+    :root{
+      --bg:#0f172a;          
+      --panel:#111827;       
+      --muted:#1f2937;       
+      --soft:#0ea5e9;        
+      --soft-2:#22c55e;      
+      --warn:#f59e0b;        
+      --err:#ef4444;         
+      --fg:#e5e7eb;          
+      --fg-dim:#9ca3af;      
+      --chip:#334155;        
+      --ok:#10b981;         
+    }
+    html,body{height:100%;}
+    body{
+      margin:0; font-family:ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Helvetica Neue, Arial, "Apple Color Emoji","Segoe UI Emoji";
+      background:linear-gradient(180deg, #0b1220 0%, var(--bg) 100%);
+      color:var(--fg); line-height:1.45;
+    }
+    .container{max-width:1200px; margin:0 auto; padding:24px;}
+    header{display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:16px}
+    h1{font-size:clamp(1.2rem, 2.5vw, 1.6rem); margin:0; letter-spacing:0.2px}
+    .badge{background:var(--chip); color:var(--fg-dim); padding:4px 10px; border-radius:999px; font-size:12px}
+    .grid{display:grid; gap:16px}
+    @media (min-width: 980px){
+      .grid-cols-2{grid-template-columns:1.2fr 1fr}
+      .grid-cols-3{grid-template-columns:1fr 1fr 1fr}
+    }
+    .card{background:rgba(17,24,39,0.85); border:1px solid rgba(148,163,184,0.15); border-radius:16px; padding:16px}
+    .card h2{margin:0 0 10px 0; font-size:1rem; color:#f1f5f9}
+    .controls{display:flex; flex-wrap:wrap; gap:8px; align-items:center}
+    .controls .row{display:flex; gap:8px; flex-wrap:wrap}
+    input[type="number"], input[type="text"]{background:#0b1220; border:1px solid #233147; color:var(--fg); border-radius:10px; padding:8px 10px; width:90px}
+    input.small{width:64px}
+    button{background:linear-gradient(180deg, #1e293b, #0b1220); border:1px solid #263246; color:#e2e8f0; padding:8px 12px; border-radius:10px; cursor:pointer; transition:transform .06s ease, filter .15s ease;}
+    button:hover{filter:brightness(1.15)}
+    button:active{transform:translateY(1px)}
+    button.primary{background:linear-gradient(180deg, #0284c7, #0369a1); border-color:#0ea5e9}
+    button.success{background:linear-gradient(180deg, #059669, #047857); border-color:#10b981}
+    button.warn{background:linear-gradient(180deg, #f59e0b, #b45309); border-color:#f59e0b; color:#111827}
+    button.danger{background:linear-gradient(180deg, #ef4444, #b91c1c); border-color:#ef4444}
+    .pill{display:inline-flex; align-items:center; gap:6px; background:#0b1220; border:1px solid #2a3a50; padding:6px 10px; border-radius:999px; font-size:12px; color:#cbd5e1}
+    .muted{color:var(--fg-dim)}
+    table{border-collapse:separate; border-spacing:0; width:max-content; max-width:100%;}
+    th,td{padding:6px 8px; border-bottom:1px solid rgba(148,163,184,0.15); text-align:center}
+    th{color:#cbd5e1; font-weight:600}
+    td input{width:64px; text-align:center}
+    .table-wrap{overflow:auto; border:1px solid rgba(148,163,184,0.15); border-radius:12px;}
+    .kpi{display:flex; gap:8px; flex-wrap:wrap}
+    .kpi .chip{background:var(--chip); border:1px solid rgba(148,163,184,0.15); padding:6px 10px; border-radius:10px; font-size:13px}
+    .status{padding:10px 12px; border-radius:12px; border:1px solid rgba(148,163,184,0.2); background:rgba(2,6,23,.6)}
+    .status.safe{border-color:#10b981; background:rgba(16,185,129,0.12)}
+    .status.unsafe{border-color:#ef4444; background:rgba(239,68,68,0.12)}
+    .seq{display:flex; gap:8px; flex-wrap:wrap}
+    .seq .p{background:#0b1220; border:1px solid #2a3a50; border-radius:10px; padding:6px 10px}
+    .highlight{outline:2px solid var(--soft); outline-offset:-2px; background:rgba(14,165,233,0.07)}
+    .note{font-size:12px; color:#94a3b8}
+    .footer{margin-top:20px; display:flex; justify-content:space-between; align-items:center; color:#94a3b8; font-size:12px}
+    .progress{height:8px; background:#0b1220; border:1px solid #233147; border-radius:999px; overflow:hidden}
+    .progress > div{height:100%; background:linear-gradient(90deg, #0ea5e9, #22c55e); width:0%}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Banker's Algorithm – Visual Simulator <span class="badge">Deadlock Safety Check</span></h1>
+      <div class="kpi">
+        <span class="chip">Edit matrices directly</span>
+        <span class="chip">Step or Auto-run</span>
+        <span class="chip">Safe sequence preview</span>
+      </div>
+    </header>
+
+    <div class="grid grid-cols-2">
+      <section class="card">
+        <h2>1) Setup</h2>
+        <div class="controls">
+          <div class="row">
+            <label>Processes P
+              <input id="pCount" type="number" min="1" value="5" />
+            </label>
+            <label>Resources R
+              <input id="rCount" type="number" min="1" value="3" />
+            </label>
+            <button id="applyDim" class="primary">Apply Dimensions</button>
+            <button id="loadSample">Load Classic Sample</button>
+            <button id="randomize">Randomize</button>
+            <button id="resetAll" class="danger">Reset</button>
+          </div>
+          <div class="row">
+            <button id="computeNeed">Compute Need</button>
+            <button id="step" class="warn">Run One Step</button>
+            <button id="auto" class="success">Run Auto</button>
+            <button id="stop" class="danger">Stop</button>
+          </div>
+          <div class="row">
+            <button id="exportJson">Export JSON</button>
+            <label>Import JSON
+              <input id="importJson" type="file" accept="application/json" />
+            </label>
+          </div>
+        </div>
+        <div class="note" style="margin-top:8px">Constraints: all values ≥ 0 and Max ≥ Allocation per cell. Edit any cell and re-run.</div>
+      </section>
+
+      <section class="card">
+        <h2>2) Status</h2>
+        <div id="statusBox" class="status">Ready. Set matrices and run the safety check.</div>
+        <div style="margin-top:12px">
+          <div class="progress"><div id="progressBar"></div></div>
+        </div>
+        <div style="margin-top:12px">
+          <strong>Safe Sequence:</strong>
+          <div id="seq" class="seq" aria-live="polite"></div>
+        </div>
+      </section>
+    </div>
+
+    <div class="grid grid-cols-2" style="margin-top:16px">
+      <section class="card">
+        <h2>Allocation (A)</h2>
+        <div class="table-wrap">
+          <table id="tblAlloc"></table>
+        </div>
+      </section>
+      <section class="card">
+        <h2>Max (M)</h2>
+        <div class="table-wrap">
+          <table id="tblMax"></table>
+        </div>
+      </section>
+    </div>
+
+    <div class="grid grid-cols-2" style="margin-top:16px">
+      <section class="card">
+        <h2>Need (N = M − A)</h2>
+        <div class="table-wrap">
+          <table id="tblNeed"></table>
+        </div>
+      </section>
+      <section class="card">
+        <h2>Available / Work</h2>
+        <div class="table-wrap">
+          <table id="tblAvail"></table>
+        </div>
+        <div class="note" style="margin-top:8px">Work starts equal to Available; each finished process releases its Allocation back to Work.</div>
+      </section>
+    </div>
+
+    <section class="card" style="margin-top:16px">
+      <h2>3) Log</h2>
+      <div id="log" style="max-height:240px; overflow:auto; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace; background:#0b1220; border:1px solid #263246; border-radius:12px; padding:10px"></div>
+    </section>
+
+    <div class="footer">
+      <div>Tip: Use <em>Run One Step</em> to observe Need ≤ Work checks per process.</div>
+      <div>© Banker's Algorithm Visualizer</div>
+    </div>
+  </div>
+
+  <script>
+ 
+  const state = {
+    P: 5, R: 3,
+    A: [], // Allocation P x R
+    M: [], // Max P x R
+    N: [], // Need P x R
+    V: [], // Available R
+    Work: [],
+    Finish: [],
+    safeSeq: [],
+    running: false,
+    iter: 0,
+    autoTimer: null
+  };
+
+
+  const $ = (id) => document.getElementById(id);
+  function clampInt(val){ const n = parseInt(val,10); return isNaN(n)?0:Math.max(0,n); }
+  function clear(el){ while (el.firstChild) el.removeChild(el.firstChild); }
+  function log(msg){ const el = $("log"); const p = document.createElement('div'); p.textContent = msg; el.appendChild(p); el.scrollTop = el.scrollHeight; }
+  function status(msg, type){ const box = $("statusBox"); box.textContent = msg; box.className = 'status'+(type?(' '+type):''); }
+  function setProgress(f){ $("progressBar").style.width = (Math.min(1, Math.max(0,f))*100).toFixed(0)+"%"; }
+  function renderSeq(){ const s = $("seq"); clear(s); state.safeSeq.forEach(i=>{ const d=document.createElement('div'); d.className='p'; d.textContent='P'+i; s.appendChild(d); }); }
+
+  function buildTable(containerId, rows, cols, idPrefix){
+    const tbl = $(containerId);
+    clear(tbl);
+    const thead = document.createElement('thead');
+    const hr = document.createElement('tr');
+    const th0 = document.createElement('th'); th0.textContent = 'Process/Res'; hr.appendChild(th0);
+    for(let j=0;j<cols;j++){ const th = document.createElement('th'); th.textContent = 'R'+j; hr.appendChild(th);} 
+    thead.appendChild(hr); tbl.appendChild(thead);
+    const tb = document.createElement('tbody');
+    for(let i=0;i<rows;i++){
+      const tr = document.createElement('tr');
+      const th = document.createElement('th'); th.textContent='P'+i; tr.appendChild(th);
+      for(let j=0;j<cols;j++){
+        const td = document.createElement('td');
+        const inp = document.createElement('input');
+        inp.type='number'; inp.min='0'; inp.className='small';
+        inp.id = `${idPrefix}_${i}_${j}`;
+        td.appendChild(inp); tr.appendChild(td);
+      }
+      tb.appendChild(tr);
+    }
+    tbl.appendChild(tb);
+  }
+
+  function buildAvailTable(cols){
+    const tbl = $("tblAvail");
+    clear(tbl);
+    const thead = document.createElement('thead');
+    const hr = document.createElement('tr');
+    const th0 = document.createElement('th'); th0.textContent = 'Vector'; hr.appendChild(th0);
+    for(let j=0;j<cols;j++){ const th = document.createElement('th'); th.textContent = 'R'+j; hr.appendChild(th);} 
+    thead.appendChild(hr); tbl.appendChild(thead);
+    const tb = document.createElement('tbody');
+
+    const trV = document.createElement('tr');
+    const thV = document.createElement('th'); thV.textContent='Available'; trV.appendChild(thV);
+    for(let j=0;j<cols;j++){ const td=document.createElement('td'); const inp=document.createElement('input'); inp.type='number'; inp.min='0'; inp.className='small'; inp.id=`V_${j}`; td.appendChild(inp); trV.appendChild(td);} tb.appendChild(trV);
+
+    const trW = document.createElement('tr');
+    const thW = document.createElement('th'); thW.textContent='Work'; trW.appendChild(thW);
+    for(let j=0;j<cols;j++){ const td=document.createElement('td'); const span=document.createElement('span'); span.id=`W_${j}`; span.textContent='0'; td.appendChild(span); trW.appendChild(td);} tb.appendChild(trW);
+
+    tbl.appendChild(tb);
+  }
+
+  function readMatrices(){
+    const {P,R} = state;
+    state.A = Array.from({length:P}, (_,i)=> Array.from({length:R},(_,j)=> clampInt($("A_"+i+"_"+j).value)));
+    state.M = Array.from({length:P}, (_,i)=> Array.from({length:R},(_,j)=> clampInt($("M_"+i+"_"+j).value)));
+    state.V = Array.from({length:R}, (_,j)=> clampInt($("V_"+j).value));
+  }
+
+  function writeNeed(){
+    const {P,R} = state;
+    state.N = Array.from({length:P}, (_,i)=> Array.from({length:R},(_,j)=> Math.max(0, state.M[i][j] - state.A[i][j])));
+    // render
+    const tbl = $("tblNeed");
+    clear(tbl);
+    const thead = document.createElement('thead');
+    const hr = document.createElement('tr');
+    const th0 = document.createElement('th'); th0.textContent = 'Process/Res'; hr.appendChild(th0);
+    for(let j=0;j<R;j++){ const th = document.createElement('th'); th.textContent = 'R'+j; hr.appendChild(th);} 
+    thead.appendChild(hr); tbl.appendChild(thead);
+    const tb = document.createElement('tbody');
+    for(let i=0;i<P;i++){
+      const tr = document.createElement('tr');
+      const th = document.createElement('th'); th.textContent='P'+i; tr.appendChild(th);
+      for(let j=0;j<R;j++){
+        const td = document.createElement('td'); td.textContent = state.N[i][j]; tr.appendChild(td);
+      }
+      tb.appendChild(tr);
+    }
+    tbl.appendChild(tb);
+  }
+
+  function validate(){
+    // Max >= Allocation for all cells
+    for(let i=0;i<state.P;i++){
+      for(let j=0;j<state.R;j++){
+        if(state.M[i][j] < state.A[i][j]){
+          throw new Error(`Invalid cell: Max[M][${i}][${j}] < Allocation[A][${i}][${j}]`);
+        }
+      }
+    }
+  }
+
+  function resetRun(){
+    state.Work = [...state.V];
+    state.Finish = Array(state.P).fill(false);
+    state.safeSeq = [];
+    state.iter = 0;
+    renderSeq();
+    updateWorkUI();
+    setProgress(0);
+  }
+
+  function updateWorkUI(){
+    for(let j=0;j<state.R;j++){ $("W_"+j).textContent = state.Work[j]; }
+  }
+
+  function highlightRow(tblId, rowIdx, on){
+    const tbl = $(tblId);
+    if(!tbl) return;
+    const body = tbl.tBodies[0];
+    if(!body) return;
+    const row = body.rows[rowIdx];
+    if(row){ row.classList.toggle('highlight', !!on); }
+  }
+
+  // One safety step (finish exactly one process if possible)
+  function safetyStep(){
+    const {P,R} = state;
+    // try to find a runnable process
+    for(let i=0;i<P;i++){
+      if(state.Finish[i]) continue;
+      let canRun = true;
+      for(let j=0;j<R;j++){
+        if(state.N[i][j] > state.Work[j]){ canRun=false; break; }
+      }
+      highlightRow('tblNeed', i, true);
+      if(canRun){
+        log(`Iter ${state.iter+1}: P${i} can run (Need ≤ Work). Release A[P${i}] back to Work.`);
+        // Release allocation to Work
+        for(let j=0;j<R;j++){ state.Work[j] += state.A[i][j]; }
+        state.Finish[i] = true;
+        state.safeSeq.push(i);
+        updateWorkUI();
+        renderSeq();
+        setProgress(state.safeSeq.length / P);
+        highlightRow('tblNeed', i, false);
+        return { progressed:true, finished:i };
+      }
+      // briefly highlight non-runnable row as feedback
+      highlightRow('tblNeed', i, false);
+    }
+    return { progressed:false };
+  }
+
+  function checkDone(){
+    if(state.safeSeq.length === state.P){
+      status(`System is SAFE. Sequence: <${state.safeSeq.map(i=>`P${i}`).join(', ')}>`, 'safe');
+      log(`\nSAFE: <${state.safeSeq.map(i=>`P${i}`).join(', ')}>\n`);
+      return true;
+    }
+    return false;
+  }
+
+  function detectUnsafe(){
+    // if no process can progress and not all finished -> unsafe
+    const unfinished = [];
+    for(let i=0;i<state.P;i++) if(!state.Finish[i]) unfinished.push(i);
+    if(unfinished.length>0){
+      status(`UNSAFE: No runnable process found. Deadlock possible among { ${unfinished.map(i=>'P'+i).join(', ')} }`, 'unsafe');
+      log(`UNSAFE: stuck with Work=[${state.Work.join(' ')}], unfinished=${unfinished.map(i=>'P'+i).join(', ')}`);
+      return true;
+    }
+    return false;
+  }
+
+  // --- UI Wiring ---
+  function applyDimensions(){
+    state.P = clampInt($("pCount").value);
+    state.R = clampInt($("rCount").value);
+    buildTable('tblAlloc', state.P, state.R, 'A');
+    buildTable('tblMax', state.P, state.R, 'M');
+    buildAvailTable(state.R);
+    // initialize with zeros
+    for(let i=0;i<state.P;i++){
+      for(let j=0;j<state.R;j++){
+        $("A_"+i+"_"+j).value = 0;
+        $("M_"+i+"_"+j).value = 0;
+      }
+    }
+    for(let j=0;j<state.R;j++){ $("V_"+j).value = 0; $("W_"+j).textContent='0'; }
+    clear($("tblNeed"));
+    status('Dimensions applied. Enter matrices or load sample.', null);
+    setProgress(0); renderSeq(); clear($("log"));
+  }
+
+  function loadClassicSample(){
+    // Sample from widely used example
+    state.P=5; state.R=3; $("pCount").value=5; $("rCount").value=3; applyDimensions();
+    const A=[[0,1,0],[2,0,0],[3,0,2],[2,1,1],[0,0,2]];
+    const M=[[7,5,3],[3,2,2],[9,0,2],[2,2,2],[4,3,3]];
+    const V=[3,3,2];
+    for(let i=0;i<state.P;i++) for(let j=0;j<state.R;j++){ $("A_"+i+"_"+j).value=A[i][j]; $("M_"+i+"_"+j).value=M[i][j]; }
+    for(let j=0;j<state.R;j++){ $("V_"+j).value=V[j]; }
+    status('Loaded classic safe example. Compute Need, then Step/Auto.', null);
+  }
+
+  function randomize(){
+    const {P,R}=state; readMatrices();
+    for(let i=0;i<P;i++){
+      for(let j=0;j<R;j++){
+        const max = Math.floor(Math.random()*7); // 0..6
+        const alloc = Math.floor(Math.random()*(max+1));
+        $("M_"+i+"_"+j).value = max;
+        $("A_"+i+"_"+j).value = alloc;
+      }
+    }
+    for(let j=0;j<R;j++){ $("V_"+j).value = Math.floor(Math.random()*5); }
+    status('Randomized matrices. Compute Need, then Step/Auto.', null);
+  }
+
+  function exportJSON(){
+    readMatrices(); writeNeed(); // ensure N is fresh
+    const blob = new Blob([JSON.stringify({P:state.P,R:state.R,A:state.A,M:state.M,V:state.V}, null, 2)], {type:'application/json'});
+    const a = document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='banker_state.json'; a.click(); URL.revokeObjectURL(a.href);
+  }
+
+  function importJSON(file){
+    const reader = new FileReader();
+    reader.onload = () => {
+      try{
+        const obj = JSON.parse(reader.result);
+        if(!obj || typeof obj!=='object') throw new Error('Invalid JSON');
+        state.P = clampInt(obj.P); state.R = clampInt(obj.R);
+        $("pCount").value=state.P; $("rCount").value=state.R; applyDimensions();
+        // write matrices
+        for(let i=0;i<state.P;i++) for(let j=0;j<state.R;j++){
+          $("A_"+i+"_"+j).value = (obj.A?.[i]?.[j] ?? 0);
+          $("M_"+i+"_"+j).value = (obj.M?.[i]?.[j] ?? 0);
+        }
+        for(let j=0;j<state.R;j++){ $("V_"+j).value = (obj.V?.[j] ?? 0); }
+        status('JSON imported. Compute Need, then Step/Auto.', null);
+      }catch(e){
+        alert('Import failed: '+e.message);
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  // Buttons
+  $("applyDim").addEventListener('click', applyDimensions);
+  $("loadSample").addEventListener('click', loadClassicSample);
+  $("randomize").addEventListener('click', randomize);
+  $("resetAll").addEventListener('click', ()=>{ applyDimensions(); status('Reset complete. Enter new matrices.', null); clear($("log")); });
+
+  $("computeNeed").addEventListener('click', ()=>{
+    try{
+      readMatrices(); validate(); writeNeed(); resetRun();
+      status('Need computed. Ready to step.', null);
+      log('Computed Need = Max − Allocation. Work initialized to Available.');
+    }catch(e){ status(e.message, 'unsafe'); log('Error: '+e.message); }
+  });
+
+  $("step").addEventListener('click', ()=>{
+    try{
+      if(state.N.length===0){ readMatrices(); validate(); writeNeed(); resetRun(); }
+      state.iter++;
+      const res = safetyStep();
+      if(res.progressed){ if(checkDone()) return; status(`Step ok. Finished P${res.finished}.`, null); }
+      else{ detectUnsafe(); }
+    }catch(e){ status(e.message, 'unsafe'); log('Error: '+e.message); }
+  });
+
+  function autoTick(){
+    if(state.running){
+      state.iter++;
+      const res = safetyStep();
+      if(res.progressed){ if(checkDone()){ state.running=false; return; } }
+      else { detectUnsafe(); state.running=false; return; }
+      state.autoTimer = setTimeout(autoTick, 500);
+    }
+  }
+
+  $("auto").addEventListener('click', ()=>{
+    try{
+      if(state.N.length===0){ readMatrices(); validate(); writeNeed(); resetRun(); }
+      if(state.running) return; state.running=true; status('Auto-running…', null); autoTick();
+    }catch(e){ status(e.message, 'unsafe'); log('Error: '+e.message); }
+  });
+
+  $("stop").addEventListener('click', ()=>{ state.running=false; status('Stopped.', null); });
+  $("exportJson").addEventListener('click', exportJSON);
+  $("importJson").addEventListener('change', (e)=>{ const f=e.target.files[0]; if(f) importJSON(f); e.target.value=''; });
+
+  // Init
+  applyDimensions();
+  </script>
+</body>
+</html>
